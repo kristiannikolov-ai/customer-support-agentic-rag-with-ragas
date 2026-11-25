@@ -1,6 +1,9 @@
 # Python-generated files
 __pycache__/
+dailyupdates/
+specs/
 *.py[oc]
+updates/
 build/
 dist/
 wheels/
