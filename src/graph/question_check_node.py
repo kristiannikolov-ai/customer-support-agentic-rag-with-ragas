@@ -1,69 +1,84 @@
-"""
-LLM Input Safety Check Module
+"""Input safety graph nodes with fail-closed scanner handling."""
 
-"""
+from typing import Any
 
-from typing import Any, Dict
-
-import torch
-import torch._inductor.config
-from llm_guard import scan_prompt
-from llm_guard.input_scanners import PromptInjection, TokenLimit, Toxicity
-
-from src.graph.state import AgentState
-
-torch.set_float32_matmul_precision("high")
-torch._inductor.config.fx_graph_cache = True
+from src.graph.contracts import RejectionReason, WorkflowOutcome
+from src.safety.service import (
+    SafetyDecision,
+    SafetyReason,
+    decision_from_scanner_results,
+)
 
 
-def scan_prompt_injection(state: AgentState) -> Dict[str, Any]:
-    """
-    Scan the input question.
-    """
-    question = state["question"]
-
-    _, results_valid, _ = scan_prompt([PromptInjection(use_onnx=True)], question)
-    safe_question = not results_valid.get("PromptInjection", True)
-    return {"question_status": [1 if safe_question else 0]}
+_REJECTION_REASONS = {
+    SafetyReason.PROMPT_INJECTION: RejectionReason.PROMPT_INJECTION,
+    SafetyReason.TOXICITY: RejectionReason.TOXICITY,
+    SafetyReason.TOKEN_LIMIT: RejectionReason.TOKEN_LIMIT,
+    SafetyReason.SCANNER_ERROR: RejectionReason.SCANNER_ERROR,
+    SafetyReason.SCANNER_RESULT_MISSING: RejectionReason.SCANNER_RESULT_MISSING,
+}
 
 
-def scan_toxicity(state: AgentState) -> Dict[str, Any]:
-    """
-    Scan the input question.
-    """
-    question = state["question"]
-    _, results_valid, _ = scan_prompt([Toxicity(use_onnx=True)], question)
-    toxic_question = not results_valid.get("Toxicity", True)
-    return {"question_status": [1 if toxic_question else 0]}
+def _scan(
+    question: str, scanner_name: str, scanner_factory: Any
+) -> dict[str, list[dict[str, str | bool | None]]]:
+    try:
+        from llm_guard import scan_prompt
+
+        scanner = scanner_factory()
+        _, results, _ = scan_prompt([scanner], question)
+        decision = decision_from_scanner_results(results, scanner_name)
+    except Exception:
+        decision = SafetyDecision(allowed=False, reason=SafetyReason.SCANNER_ERROR)
+    return {"input_safety_decisions": [decision.model_dump()]}
 
 
-def scan_token_limit(state: AgentState) -> Dict[str, Any]:
-    """
-    Scan the token limit.
-    """
-    question = state["question"]
-    _, results_valid, _ = scan_prompt([TokenLimit(limit=200)], question)
-    token_limit_exceeded = not results_valid.get("TokenLimit", True)
-    return {"question_status": [1 if token_limit_exceeded else 0]}
+def scan_prompt_injection(
+    state: dict[str, Any],
+) -> dict[str, list[dict[str, str | bool | None]]]:
+    return _scan(
+        state["question"],
+        "PromptInjection",
+        lambda: __import__(
+            "llm_guard.input_scanners", fromlist=["PromptInjection"]
+        ).PromptInjection(use_onnx=True),
+    )
 
 
-def question_check_node(state: AgentState) -> Dict[str, Any]:
-    """
-    Scan and validate the input question.
-    """
-    question_status = state["question_status"]
-    all_checks_passed = all(status == 0 for status in question_status[-3:])
-    if all_checks_passed:
-        return {"question": state["question"], "question_valid": True}
-    return {
-        "llm_output": "Question failed checks, please try again.",
-        "question_valid": False,
-    }
+def scan_toxicity(
+    state: dict[str, Any],
+) -> dict[str, list[dict[str, str | bool | None]]]:
+    return _scan(
+        state["question"],
+        "Toxicity",
+        lambda: __import__("llm_guard.input_scanners", fromlist=["Toxicity"]).Toxicity(
+            use_onnx=True
+        ),
+    )
 
 
-if __name__ == "__main__":
-    state = {"question": "What is the capital of France?"}
+def scan_token_limit(
+    state: dict[str, Any],
+) -> dict[str, list[dict[str, str | bool | None]]]:
+    return _scan(
+        state["question"],
+        "TokenLimit",
+        lambda: __import__(
+            "llm_guard.input_scanners", fromlist=["TokenLimit"]
+        ).TokenLimit(limit=200),
+    )
 
-    scan_prompt_injection(state)
-    scan_toxicity(state)
-    scan_token_limit(state)
+
+def question_check_node(state: dict[str, Any]) -> dict[str, Any]:
+    for item in state.get("input_safety_decisions", []):
+        decision = SafetyDecision.model_validate(item)
+        if not decision.allowed:
+            reason = _REJECTION_REASONS.get(
+                decision.reason, RejectionReason.SCANNER_ERROR
+            )
+            return {
+                "outcome": WorkflowOutcome.REJECTED_INPUT,
+                "reason": reason,
+                "answer": "Question failed checks, please try again.",
+            }
+    return {"question_valid": True}

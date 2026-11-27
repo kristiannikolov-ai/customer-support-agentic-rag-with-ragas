@@ -1,8 +1,10 @@
 from operator import add
-from typing import Annotated, List, TypedDict
+from typing import Annotated, TypedDict
+
+from src.graph.contracts import RejectionReason, WorkflowOutcome
 
 
-class AgentState(TypedDict):
+class AgentState(TypedDict, total=False):
     """
     Graph state.
 
@@ -25,11 +27,14 @@ class AgentState(TypedDict):
     """
 
     question: str
-    question_status: Annotated[list, add]
+    input_safety_decisions: Annotated[list, add]
     question_valid: bool
     on_topic: bool
     prompt: str
     llm_output: str
-    documents: List[str]
-    answer_status: Annotated[list, add]
+    documents: list[str]
+    output_safety_decisions: Annotated[list, add]
     answer_valid: bool
+    outcome: WorkflowOutcome
+    reason: RejectionReason
+    answer: str

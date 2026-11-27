@@ -4,6 +4,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from src.config import settings
+from src.graph.contracts import RejectionReason, WorkflowOutcome
 from src.graph.state import AgentState
 
 
@@ -58,4 +59,11 @@ def grade_documents_node(state: AgentState):
         grade = retrieval_grader(doc, question)
         if grade.lower() == "yes":
             filtered_docs.append(doc)
+    if not filtered_docs:
+        return {
+            "documents": [],
+            "outcome": WorkflowOutcome.NO_EVIDENCE,
+            "reason": RejectionReason.NO_EVIDENCE,
+            "answer": "I could not find support information to answer that safely.",
+        }
     return {"documents": filtered_docs}

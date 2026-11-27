@@ -10,15 +10,12 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 from starlette.responses import FileResponse
+
+from src.api.schemas import AnswerRequest, AnswerResponse
 
 warnings.filterwarnings("ignore")
 logger = logging.getLogger(__name__)
-
-
-class Question(BaseModel):
-    question: str
 
 
 def _default_retriever_factory() -> Any:
@@ -66,11 +63,11 @@ def create_app(
         return FileResponse(static_path + "/index.html")
 
     @application.post("/answer")
-    async def answer(question: Question):
+    async def answer(question: AnswerRequest):
         try:
             state = application.state.workflow.invoke({"question": question.question})
             logger.info("Generated workflow response")
-            return JSONResponse(content=state)
+            return AnswerResponse.model_validate(state)
         except Exception:
             logger.exception("Failed to answer the question")
             raise HTTPException(

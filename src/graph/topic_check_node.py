@@ -7,6 +7,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from src.config import settings
+from src.graph.contracts import RejectionReason, WorkflowOutcome
 from src.graph.state import AgentState
 
 
@@ -21,7 +22,7 @@ class GradeTopic(BaseModel):
 
 @lru_cache(maxsize=100)
 def classify_topic(question: str, local_llm: bool = True) -> Dict[str, Any]:
-    system = """You are a grader assessing whether a user's question is related to customer support 
+    system = """You are a grader assessing whether a user's question is related to customer support
     for a product or a purchase.
     Customer support topics include:
     - Questions about purchasing products (e.g., "How do I place an order?")
@@ -72,5 +73,7 @@ def topic_classifier(state: AgentState):
     else:
         return {
             "on_topic": "No",
-            "llm_output": "Please ask a question about customer support so I can help you better.",
+            "outcome": WorkflowOutcome.OUT_OF_SCOPE,
+            "reason": RejectionReason.OFF_TOPIC,
+            "answer": "Please ask a question about customer support so I can help you better.",
         }
