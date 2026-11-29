@@ -13,7 +13,11 @@ class Document:
 
 @pytest.mark.unit
 def test_retrieval_returns_bounded_cited_evidence():
-    retriever = type("Retriever", (), {"invoke": lambda _, __: [Document("abcdef", {"source": "faq"})]})()
+    retriever = type(
+        "Retriever",
+        (),
+        {"invoke": lambda _, __: [Document("abcdef", {"source": "faq"})]},
+    )()
 
     result = RetrievalService(retriever, top_k=1, context_budget=4).retrieve("question")
 

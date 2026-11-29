@@ -1,9 +1,11 @@
-from typing import Any, Dict
+from typing import Any
 
+from src.graph.contracts import RejectionReason, WorkflowOutcome
 from src.graph.state import AgentState
+from src.retrieval.service import RetrievalService
 
 
-def retrieve(state: AgentState, faiss_retriever) -> Dict[str, Any]:
+def retrieve(state: AgentState, faiss_retriever) -> dict[str, Any]:
     """
     Retrieve documents from the FAISS index.
 
@@ -18,12 +20,12 @@ def retrieve(state: AgentState, faiss_retriever) -> Dict[str, Any]:
     question = state["question"]
 
     # Retrieve documents
-    documents = faiss_retriever.invoke(question)
-
-    # extracted metadata from the documents
-    metadata = [doc.metadata for doc in documents]
-
-    # Update the graph state
-    # state["documents"] = metadata
-
-    return {"documents": metadata}
+    result = RetrievalService(faiss_retriever).retrieve(question)
+    if not result.has_evidence:
+        return {
+            "documents": [],
+            "outcome": WorkflowOutcome.NO_EVIDENCE,
+            "reason": RejectionReason.NO_EVIDENCE,
+            "answer": "I could not find support information to answer that safely.",
+        }
+    return {"documents": [item.content for item in result.evidence]}

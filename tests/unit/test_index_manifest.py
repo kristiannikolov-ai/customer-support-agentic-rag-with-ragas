@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from src.retrieval.index_manifest import IndexManifest, ManifestValidationError, validate_manifest
+from src.retrieval.index_manifest import (
+    IndexManifest,
+    ManifestValidationError,
+    validate_manifest,
+)
 
 
 @pytest.mark.unit

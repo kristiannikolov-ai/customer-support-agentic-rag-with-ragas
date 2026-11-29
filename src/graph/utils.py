@@ -1,8 +1,11 @@
+from pathlib import Path
+
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
 from loguru import logger
 
 from src.config import settings
+from src.retrieval.index_manifest import validate_manifest
 
 
 def load_faiss_index() -> FAISS:
@@ -17,10 +20,12 @@ def load_faiss_index() -> FAISS:
         embeddings_model = HuggingFaceEmbeddings(
             model_name=settings.EMBEDDINGS_MODEL_NAME
         )
+        index_dir = Path(settings.FAISS_INDEX_PATH)
+        validate_manifest(index_dir, settings.EMBEDDINGS_MODEL_NAME)
         vector_store = FAISS.load_local(
-            settings.FAISS_INDEX_PATH,
+            str(index_dir),
             embeddings_model,
-            allow_dangerous_deserialization=True,
+            allow_dangerous_deserialization=False,
         )
     except Exception as e:
         logger.exception("Failed to load FAISS index.")
