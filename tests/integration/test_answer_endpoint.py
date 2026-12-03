@@ -42,6 +42,23 @@ def test_answer_rejects_oversized_input():
 
 
 @pytest.mark.integration
+def test_answer_rejects_malformed_input_with_request_id():
+    with TestClient(make_app({"answer": "unused", "outcome": "answered"})) as client:
+        response = client.post("/answer", json={"question": ""})
+    assert response.status_code == 422
+    assert response.headers["X-Request-ID"]
+
+
+@pytest.mark.integration
+def test_answer_preserves_non_success_workflow_outcomes():
+    state = {"answer": "", "outcome": "no_evidence", "reason": "no_evidence"}
+    with TestClient(make_app(state)) as client:
+        response = client.post("/answer", json={"question": "Where is my order?"})
+    assert response.status_code == 200
+    assert response.json()["outcome"] == "no_evidence"
+
+
+@pytest.mark.integration
 def test_dependency_failure_is_a_safe_503():
     with TestClient(make_app(RuntimeError("provider unavailable"))) as client:
         response = client.post("/answer", json={"question": "Where is my order?"})
