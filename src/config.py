@@ -57,6 +57,14 @@ class Settings(BaseSettings):
     LOGGING_LEVEL: str = "INFO"
     LOGGING_FILE: str = str(BASE_DIR / "logs" / "preprocessing.log")
 
+    # HTTP exposure controls. Keep public exposure disabled until explicitly configured.
+    CORS_ORIGINS: str = ""
+    AUTH_ENABLED: bool = False
+    API_KEY: SecretStr | None = None
+    RATE_LIMIT_ENABLED: bool = False
+    RATE_LIMIT_REQUESTS: int = 60
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+
     # Ensure that the data directory exists
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
