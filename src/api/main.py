@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import FileResponse
@@ -16,6 +17,7 @@ from src.api.schemas import AnswerRequest, AnswerResponse
 from src.api.dependencies import RuntimeDependencies
 from src.api.errors import DependencyUnavailableError, error_payload
 from src.api.observability import RequestContextMiddleware
+from src.config import settings
 
 warnings.filterwarnings("ignore")
 logger = logging.getLogger(__name__)
@@ -58,6 +60,15 @@ def create_app(
 
     application = FastAPI(title="Rag Graph API", version="0.1.0", lifespan=lifespan)
     application.add_middleware(RequestContextMiddleware)
+    origins = [origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()]
+    if origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "X-Request-ID"],
+        )
     static_path = os.path.join(os.path.dirname(__file__), "static")
     application.mount("/static", StaticFiles(directory=static_path), name="static")
 
