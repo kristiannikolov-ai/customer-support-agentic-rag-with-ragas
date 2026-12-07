@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     EVALUATION_SAMPLE_SIZE: int = 10
     EVALUATION_OUTPUT_DIR: str = str(BASE_DIR / "evaluation_results")
     EVALUATION_RANDOM_SEED: int = 123
+    EVALUATION_BENCHMARK_PATH: str = str(DATA_DIR / "evaluation" / "golden_cases.jsonl")
+    EVALUATION_BENCHMARK_REVISION: str = "v1"
+    EVALUATION_PROVIDER: str = "configured"
 
     # Logging settings
     LOGGING_LEVEL: str = "INFO"
