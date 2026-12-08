@@ -27,7 +27,9 @@ def test_manifest_rejects_checksum_and_model_mismatches(tmp_path: Path):
     artifact.write_bytes(b"synthetic index")
     manifest = IndexManifest.create("source", "test-model", [artifact])
     manifest.write(tmp_path / "manifest.json")
-    artifact.write_bytes(b"tampered")
-
-    with pytest.raises(ManifestValidationError):
+    with pytest.raises(ManifestValidationError, match="embedding model mismatch"):
         validate_manifest(tmp_path, "other-model")
+
+    artifact.write_bytes(b"tampered")
+    with pytest.raises(ManifestValidationError, match="invalid artifact"):
+        validate_manifest(tmp_path, "test-model")
