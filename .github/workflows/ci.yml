@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.9.9"
+  UV_PYTHON: "3.12"
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install test dependencies from the lockfile
+        run: uv sync --locked
+      - name: Check formatting, lint, and deterministic tests
+        run: uv run --locked python scripts/quality.py
+      - name: Verify index manifest handling
+        run: uv run --locked pytest -q tests/unit/test_index_manifest.py tests/unit/test_index_startup.py
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Audit locked runtime dependencies
+        run: |
+          uv export --quiet --locked --no-default-groups --no-emit-project --no-hashes -o "$RUNNER_TEMP/runtime-lock.txt"
+          # PyPI advisories are keyed to the upstream Torch version.
+          sed -E '/^torch==/s/\+cpu//g' "$RUNNER_TEMP/runtime-lock.txt" > "$RUNNER_TEMP/runtime-requirements.txt"
+          uv tool run --from pip-audit==2.9.0 pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/runtime-requirements.txt"
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build runtime image
+        run: docker build -t customer-support-rag:ci .
+      - name: Verify startup, liveness, and readiness without dependencies
+        run: bash scripts/smoke-container.sh customer-support-rag:ci
