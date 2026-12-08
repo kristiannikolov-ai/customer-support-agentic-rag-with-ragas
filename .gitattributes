@@ -1,5 +1,6 @@
 *.css linguist-detectable=false
 *.python linguist-detectable=true
 *.py text eol=lf
+*.sh text eol=lf
 *.js linguist-detectable=false
 *.html linguist-detectable=false
