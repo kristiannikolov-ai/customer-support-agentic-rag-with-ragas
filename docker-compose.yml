@@ -1,51 +1,22 @@
 services:
-  ollama:
-    image: ollama/ollama
-    container_name: ollama
-    restart: always
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama-data:/root/.ollama
-    entrypoint:
-      [
-        "/bin/sh",
-        "-c",
-        "ollama serve & sleep 5 && ollama pull llama3.2:1b && wait",
-      ]
-
-  data-indexing:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: python -m src.indexing.preprocess
-    depends_on:
-      - ollama
-    environment:
-      OLLAMA_HOST: "http://ollama:11434"
-    volumes:
-      - ./data:/app/data
-
   bot-api:
     build:
       context: .
       dockerfile: Dockerfile
-    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
-    depends_on:
-      data-indexing:
-        condition: service_completed_successfully
     environment:
-      OLLAMA_HOST: "http://ollama:11434"
+      FAISS_INDEX_PATH: /app/index
+      EMBEDDINGS_MODEL_NAME: "${EMBEDDINGS_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}"
+      OLLAMA_HOST: "${OLLAMA_HOST:-http://host.docker.internal:11434}"
+      OLLAMA_MODEL_NAME: "${OLLAMA_MODEL_NAME:-llama3.2:3b}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
-      - ./data:/app/data
-      - ./src:/app/src
+      - type: bind
+        source: "${INDEX_ARTIFACT_DIR:-./data/indexes/active}"
+        target: /app/index
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
-      - "8000:8000"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-
-volumes:
-  ollama-data:
+      - "127.0.0.1:8000:8000"
