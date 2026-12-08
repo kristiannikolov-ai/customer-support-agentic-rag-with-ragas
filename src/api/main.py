@@ -60,7 +60,9 @@ def create_app(
 
     application = FastAPI(title="Rag Graph API", version="0.1.0", lifespan=lifespan)
     application.add_middleware(RequestContextMiddleware)
-    origins = [origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()]
+    origins = [
+        origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()
+    ]
     if origins:
         application.add_middleware(
             CORSMiddleware,
