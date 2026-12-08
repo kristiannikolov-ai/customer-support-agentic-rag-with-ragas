@@ -28,7 +28,7 @@ Built with **FastAPI, FAISS, LangGraph, and Ollama**, this system efficiently pr
 
 | Category | Tools Used |
 |----------|------------|
-| **Programming** | `Python 3.9+` |
+| **Programming** | `Python 3.12` |
 | **LLM Integration** | `LangChain`, `Ollama`, `OpenAI API (optional)` |
 | **Vector Search** | `FAISS` |
 | **Workflow Orchestration** | `LangGraph` |
@@ -102,7 +102,7 @@ The system follows a sophisticated agentic workflow with six main components:
 ### 1️⃣ Prerequisites
 
 Before you begin, ensure you have:
-- Python 3.9 or higher
+- Python 3.12 and [uv](https://docs.astral.sh/uv/)
 - Docker (optional)
 - [Ollama](https://ollama.ai/) installed (for local LLM support)
 - OpenAI API key (optional, for cloud LLM)
@@ -110,33 +110,23 @@ Before you begin, ensure you have:
 ### 2️⃣ Clone the Repository
 
 ```bash
-git clone https://github.com/amine-akrout/customer-support-agentic-rag.git
-cd customer-support-agentic-rag
+git clone https://github.com/kristiannikolov-ai/customer-support-agentic-rag-with-ragas.git
+cd customer-support-agentic-rag-with-ragas
 ```
 
 ### 3️⃣ Environment Setup
 
-Create and activate a virtual environment:
+Install the locked dependencies and run the local quality checks:
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
-```
-
-Install dependencies:
-```bash
-pip install -r requirements.txt
+uv sync --locked
+uv run --locked python scripts/quality.py
 ```
 
 ### 4️⃣ Configuration
 
-Create a `.env` file with your settings:
-```env
-OPENAI_API_KEY=your_api_key_here  # Optional
-LANGCHAIN_API_KEY=your_api_key_here # Optional
-LANGCHAIN_TRACING_V2= true # Optional
-LANGCHAIN_PROJECT=your_project_id_here # Optional
-
-```
+Copy `.env.example` to `.env` for local Compose configuration. Keep secrets
+out of the repository and image. See the [operations runbook](docs/operations/runbook.md)
+for host API settings and secret handling.
 
 ---
 
@@ -144,26 +134,39 @@ LANGCHAIN_PROJECT=your_project_id_here # Optional
 
 ### Local Development
 
-1. **Preprocess and Index Data**
+Set `FAISS_INDEX_PATH` to the approved version directory and provision the
+configured model separately. Start the API at `http://localhost:8000`.
+
 ```bash
-python -m src.indexing.preprocess
+uv run --locked uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-2. **Start the API Server**
-```bash
-uvicorn src.main:app --reload
-```
-
-3. Access the API at `http://localhost:8000`
+See the [index release guide](docs/operations/index-release.md) for the current
+build-to-serve blocker. With no valid index the service reports liveness and
+returns HTTP 503 for readiness and answer requests.
 
 ### Docker Deployment
 
-1. **Build and Start Containers**
+Compose starts the API on loopback with the selected artifact mounted
+read-only. Provision Ollama separately and set `OLLAMA_HOST` to an address the
+container can reach. Set `INDEX_ARTIFACT_DIR` to the selected directory before
+starting Compose.
+
 ```bash
-docker-compose up --build
+docker compose config --quiet
+docker compose up --build -d
 ```
 
-2. Access the API at `http://localhost:8000`
+To verify container startup with no dependencies (Bash, Docker running):
+
+```bash
+docker build -t customer-support-rag:local .
+bash scripts/smoke-container.sh customer-support-rag:local
+```
+
+The [launch checklist](docs/operations/runbook.md#launch-decision) and
+[threat model](docs/security/threat-model.md) describe the evidence and approvals
+required before staging promotion and public exposure.
 
 ---
 
@@ -172,7 +175,9 @@ docker-compose up --build
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/answer` | Submit question and get response |
-| `GET` | `/health` | Check API health status |
+| `GET` | `/live` | Check process liveness |
+| `GET` | `/ready` | Check workflow initialization (503 when unavailable) |
+| `GET` | `/health` | Compatibility alias for `/live` |
 
 Example request:
 ```json
