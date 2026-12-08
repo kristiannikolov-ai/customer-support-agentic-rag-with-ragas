@@ -14,7 +14,9 @@ def load_cases(path: str | Path) -> list[dict[str, Any]]:
 
     cases: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+    for line_number, line in enumerate(
+        Path(path).read_text(encoding="utf-8").splitlines(), 1
+    ):
         if not line.strip():
             continue
         case = json.loads(line)
