@@ -23,9 +23,7 @@ def make_app(state):
 
 @pytest.mark.integration
 def test_answer_returns_request_id_and_typed_payload():
-    with TestClient(
-        make_app({"answer": "Here", "outcome": "answered"})
-    ) as client:
+    with TestClient(make_app({"answer": "Here", "outcome": "answered"})) as client:
         response = client.post("/answer", json={"question": "Where is my order?"})
 
     assert response.status_code == 200
