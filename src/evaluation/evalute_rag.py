@@ -52,7 +52,7 @@ def prepare_evaluation_data(retriever, rag_app):
             thread_id = str(uuid4())
 
             # Get relevant documents and generate answer
-            retrieved_docs = retriever.get_relevant_documents(query)
+            retrieved_docs = retriever.invoke(query)
             retrieved_contexts = [d.metadata for d in retrieved_docs]
 
             cleaned_contexts = [
